@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Promotions Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f8; padding: 20px; }
+    .container { max-width: 900px; margin: auto; background: #fff; padding: 20px; border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #007bff; color: white; }
+    button { padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; }
+    .paid { background: #28a745; color: white; }
+    .delete { background: #dc3545; color: white; }
+    .create { background: #007bff; color: white; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Promotions Dashboard</h2>
+    <button class="create" onclick="showForm()">➕ Create New Promotion</button>
+
+    <div id="formSection" style="display:none; margin-top:20px;">
+      <select id="event_id"></select><br>
+      <label>Start Date:</label>
+      <input type="datetime-local" id="start_date"><br>
+      <label>End Date:</label>
+      <input type="datetime-local" id="end_date"><br>
+      <button onclick="createPromotion()">Submit</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Event</th>
+          <th>Start</th>
+          <th>End</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="promoTable"></tbody>
+    </table>
+  </div>
+
+  <script>
+  async function loadPromotions() {
+    const res = await fetch("http://localhost/Project2/api/events/promotions_list.php");
+    const promos = await res.json();
+    const table = document.getElementById("promoTable");
+    table.innerHTML = "";
+
+    promos.forEach(p => {
+      table.innerHTML += `
+        <tr>
+          <td>${p.id}</td>
+          <td>${p.event_title}</td>
+          <td>${new Date(p.start_date).toLocaleString()}</td>
+          <td>${new Date(p.end_date).toLocaleString()}</td>
+          <td>${p.payment_status}</td>
+          <td>
+            ${p.payment_status === "pending" ? `<button class='paid' onclick='markPaid(${p.id})'>Mark Paid</button>` : ""}
+            <button class='delete' onclick='deletePromotion(${p.id})'>Delete</button>
+          </td>
+        </tr>
+      `;
+    });
+  }
+
+  async function markPaid(id) {
+    const res = await fetch("http://localhost/Project2/api/events/promotions_update.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action: "mark_paid" })
+    });
+    const result = await res.json();
+    alert(result.success ? "✅ Marked as paid!" : "❌ " + result.error);
+    loadPromotions();
+  }
+
+  async function deletePromotion(id) {
+    if (!confirm("Delete this promotion?")) return;
+    const res = await fetch("http://localhost/Project2/api/events/promotions_update.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action: "delete" })
+    });
+    const result = await res.json();
+    alert(result.success ? "🗑️ Promotion deleted!" : "❌ " + result.error);
+    loadPromotions();
+  }
+
+  function showForm() {
+    document.getElementById("formSection").style.display = "block";
+    loadEventsDropdown();
+  }
+
+  async function loadEventsDropdown() {
+    const res = await fetch("http://localhost/Project2/api/events/list.php");
+    const events = await res.json();
+    const dropdown = document.getElementById("event_id");
+    dropdown.innerHTML = "<option value=''>Select Event</option>";
+    events.forEach(ev => dropdown.innerHTML += `<option value='${ev.id}'>${ev.title}</option>`);
+  }
+
+  async function createPromotion() {
+    const data = {
+      event_id: document.getElementById("event_id").value,
+      start_date: document.getElementById("start_date").value,
+      end_date: document.getElementById("end_date").value
+    };
+    const res = await fetch("http://localhost/Project2/api/events/promote.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    alert(result.success ? "✅ Promotion created!" : "❌ " + result.error);
+    loadPromotions();
+  }
+
+  document.addEventListener("DOMContentLoaded", loadPromotions);
+  </script>
+</body>
+</html>

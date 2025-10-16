@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Create Event</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f8; padding: 20px; }
+    .container { max-width: 600px; margin: auto; background: #fff; padding: 20px; border-radius: 10px; }
+    input, textarea, select { width: 100%; padding: 10px; margin: 8px 0; border-radius: 6px; border: 1px solid #ccc; }
+    button { padding: 10px 20px; background: #007bff; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    button:hover { background: #0056b3; }
+    .message { margin-top: 10px; font-weight: bold; }
+    .error { color: red; }
+    .success { color: green; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Create Event</h2>
+    <form id="eventForm">
+      <input type="text" id="title" placeholder="Event Title" required>
+      <textarea id="description" placeholder="Description"></textarea>
+
+      <label>Category</label>
+      <select id="category_id" required></select>
+
+      <label>Location</label>
+      <select id="location_id" required></select>
+
+      <input type="datetime-local" id="start_time" required>
+      <input type="datetime-local" id="end_time">
+
+      <label>
+        <input type="checkbox" id="is_paid"> Paid Event
+      </label>
+      <input type="number" id="price" placeholder="Price" step="0.01" disabled>
+
+      <button type="submit">Create Event</button>
+    </form>
+    <p id="message" class="message"></p>
+  </div>
+
+  <script>
+  // --- Enable/Disable price field dynamically ---
+  const paidCheckbox = document.getElementById("is_paid");
+  const priceField = document.getElementById("price");
+
+  paidCheckbox.addEventListener("change", () => {
+    priceField.disabled = !paidCheckbox.checked;
+    if (!paidCheckbox.checked) priceField.value = "";
+  });
+
+  // --- Load categories and locations dynamically ---
+  async function loadDropdowns() {
+    try {
+      // Fetch categories
+      const catRes = await fetch("http://localhost/Project2/api/events/categories.php");
+      const cats = await catRes.json();
+
+      const categorySelect = document.getElementById("category_id");
+      categorySelect.innerHTML = "<option value=''>Select Category</option>";
+      cats.forEach(cat => {
+        categorySelect.innerHTML += `<option value='${cat.id}'>${cat.name}</option>`;
+      });
+
+      // Fetch locations
+      const locRes = await fetch("http://localhost/Project2/api/events/locations.php");
+      const locs = await locRes.json();
+
+      const locationSelect = document.getElementById("location_id");
+      locationSelect.innerHTML = "<option value=''>Select Location</option>";
+      locs.forEach(loc => {
+        locationSelect.innerHTML += `<option value='${loc.id}'>${loc.name} (${loc.city || ''})</option>`;
+      });
+    } catch (err) {
+      console.error("Error loading dropdowns:", err);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", loadDropdowns);
+
+  // --- Handle Form Submission ---
+  document.getElementById("eventForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const eventData = {
+      title: document.getElementById("title").value,
+      description: document.getElementById("description").value,
+      category_id: document.getElementById("category_id").value,
+      location_id: document.getElementById("location_id").value,
+      start_time: document.getElementById("start_time").value,
+      end_time: document.getElementById("end_time").value,
+      is_paid: paidCheckbox.checked ? 1 : 0,
+      price: paidCheckbox.checked ? document.getElementById("price").value : null
+    };
+
+    const res = await fetch("http://localhost/Project2/api/events/create.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(eventData)
+    });
+
+    const result = await res.json();
+    const msg = document.getElementById("message");
+
+    if (result.success) {
+      msg.textContent = "✅ Event created successfully!";
+      msg.className = "message success";
+      document.getElementById("eventForm").reset();
+    } else {
+      msg.textContent = "❌ " + (result.error || "Failed to create event");
+      msg.className = "message error";
+    }
+  });
+  </script>
+</body>
+</html>

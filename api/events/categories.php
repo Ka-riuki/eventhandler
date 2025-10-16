@@ -1,0 +1,9 @@
+<?php
+require_once __DIR__ . '/../../config/db.php';
+$result = $conn->query("SELECT id, name FROM categories ORDER BY name");
+$categories = [];
+while ($row = $result->fetch_assoc()) {
+    $categories[] = $row;
+}
+echo json_encode($categories);
+?>
